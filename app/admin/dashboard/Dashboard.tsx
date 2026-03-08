@@ -22,6 +22,7 @@ interface Repair {
   device_brand: string;
   device_model: string;
   issue_description: string;
+  estimated_date?: string | null;
   status: RepairStatus;
   created_at: string;
 }
@@ -37,6 +38,26 @@ async function sendWhatsAppNotification(
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ phone, token_id, device_model, customer_name }),
   });
+}
+
+function formatDateDDMMYYYY(dateStr?: string | null) {
+  if (!dateStr) return "—";
+  const raw = dateStr.slice(0, 10);
+  const parsed = new Date(dateStr);
+  if (Number.isNaN(parsed.getTime())) {
+    const [yyyy, mm, dd] = raw.split("-");
+    if (yyyy && mm && dd) return `${dd.padStart(2, "0")}/${mm.padStart(2, "0")}/${yyyy}`;
+    return raw;
+  }
+  const dd = String(parsed.getDate()).padStart(2, "0");
+  const mm = String(parsed.getMonth() + 1).padStart(2, "0");
+  const yyyy = String(parsed.getFullYear());
+  return `${dd}/${mm}/${yyyy}`;
+}
+
+function toDateInputValue(dateStr?: string | null) {
+  if (!dateStr) return "";
+  return dateStr.slice(0, 10);
 }
 
 export default function Dashboard() {
@@ -84,21 +105,27 @@ export default function Dashboard() {
     }
   }, [searchQuery, repairs]);
 
-  const handleStatusChange = async (repair: Repair, newStatus: RepairStatus) => {
+  const updateRepair = async (
+    repair: Repair,
+    patch: { status?: RepairStatus; estimated_date?: string | null }
+  ) => {
     setUpdatingId(repair.id);
     try {
       const { error } = await supabase
         .from("repairs")
-        .update({ status: newStatus })
+        .update(patch)
         .eq("id", repair.id);
 
       if (error) throw error;
 
       setRepairs((prev) =>
-        prev.map((r) => (r.id === repair.id ? { ...r, status: newStatus } : r))
+        prev.map((r) => (r.id === repair.id ? { ...r, ...patch } : r))
       );
 
-      if (newStatus === "ready_for_pickup") {
+      if (
+        patch.status === "ready_for_pickup" &&
+        repair.status !== "ready_for_pickup"
+      ) {
         await sendWhatsAppNotification(
           repair.customer_phone,
           repair.token_id,
@@ -199,7 +226,7 @@ export default function Dashboard() {
               <div className="h-8 w-8 animate-spin rounded-full border-2 border-blue-500 border-t-transparent" />
             </div>
           ) : (
-            <table className="w-full min-w-[800px]">
+            <table className="w-full min-w-[980px]">
               <thead>
                 <tr className="border-b border-gray-700">
                   <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-400">
@@ -216,6 +243,9 @@ export default function Dashboard() {
                   </th>
                   <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-400">
                     Issue
+                  </th>
+                  <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-400">
+                    Estimated Date
                   </th>
                   <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-400">
                     Status
@@ -246,24 +276,39 @@ export default function Dashboard() {
                     <td className="max-w-[200px] truncate px-4 py-3 text-sm text-gray-200">
                       {repair.issue_description || "—"}
                     </td>
+                    <td className="px-4 py-3 text-sm text-gray-200">
+                      {formatDateDDMMYYYY(repair.estimated_date)}
+                    </td>
                     <td className="px-4 py-3">
-                      <select
-                        value={repair.status}
-                        onChange={(e) =>
-                          handleStatusChange(
-                            repair,
-                            e.target.value as RepairStatus
-                          )
-                        }
-                        disabled={updatingId === repair.id}
-                        className="rounded border border-gray-600 bg-gray-700 px-2 py-1.5 text-sm text-white focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 disabled:opacity-60"
-                      >
-                        {STATUS_OPTIONS.map((opt) => (
-                          <option key={opt.value} value={opt.value}>
-                            {opt.label}
-                          </option>
-                        ))}
-                      </select>
+                      <div className="flex min-w-[220px] flex-col gap-2">
+                        <select
+                          value={repair.status}
+                          onChange={(e) =>
+                            updateRepair(repair, {
+                              status: e.target.value as RepairStatus,
+                            })
+                          }
+                          disabled={updatingId === repair.id}
+                          className="rounded border border-gray-600 bg-gray-700 px-2 py-1.5 text-sm text-white focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 disabled:opacity-60"
+                        >
+                          {STATUS_OPTIONS.map((opt) => (
+                            <option key={opt.value} value={opt.value}>
+                              {opt.label}
+                            </option>
+                          ))}
+                        </select>
+                        <input
+                          type="date"
+                          value={toDateInputValue(repair.estimated_date)}
+                          onChange={(e) =>
+                            updateRepair(repair, {
+                              estimated_date: e.target.value || null,
+                            })
+                          }
+                          disabled={updatingId === repair.id}
+                          className="rounded border border-gray-600 bg-gray-700 px-2 py-1.5 text-sm text-white focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 disabled:opacity-60"
+                        />
+                      </div>
                     </td>
                     <td className="px-4 py-3 text-sm text-gray-400">
                       {new Date(repair.created_at).toLocaleDateString()}

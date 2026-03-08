@@ -159,48 +159,64 @@ export default function TrackPage() {
               <h2 className="mb-6 text-lg font-semibold text-gray-900">
                 Repair Status
               </h2>
-              <div className="relative pl-6">
-                {/* Vertical line */}
-                <div className="absolute left-[19px] top-5 bottom-5 w-0.5 bg-gray-200" />
-                <div
-                  className="absolute left-[19px] top-5 w-0.5 bg-blue-600 transition-all"
-                  style={{
-                    height: currentStepIndex > 0 ? `${currentStepIndex * 52}px` : "0",
-                  }}
-                />
+              <div className="space-y-0">
+                {STATUS_STEPS.map((step, index) => {
+                  const isCompleted = index < currentStepIndex;
+                  const isCurrent = index === currentStepIndex;
+                  const isFuture = index > currentStepIndex;
+                  const isLast = index === STATUS_STEPS.length - 1;
 
-                <div className="space-y-2">
-                  {STATUS_STEPS.map((step, index) => {
-                    const isActive = index <= currentStepIndex;
-                    const isCurrent = index === currentStepIndex;
-                    return (
-                      <div key={step.key} className="relative flex items-center gap-4 py-3">
+                  return (
+                    <div key={step.key} className="flex gap-4">
+                      <div className="flex flex-col items-center">
                         <div
-                          className={`relative z-10 flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-sm font-semibold ${
-                            isCurrent
-                              ? "bg-blue-600 text-white ring-4 ring-blue-100"
-                              : isActive
-                                ? "bg-blue-600 text-white"
+                          className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-sm font-semibold ${
+                            isCompleted
+                              ? "bg-blue-600 text-white"
+                              : isCurrent
+                                ? "border-2 border-blue-600 bg-white"
                                 : "border-2 border-gray-300 bg-white text-gray-400"
                           }`}
                         >
-                          {index + 1}
+                          {isCompleted ? (
+                            <span aria-hidden>✓</span>
+                          ) : isCurrent ? (
+                            <span className="relative flex h-3 w-3">
+                              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-blue-600 opacity-40" />
+                              <span className="relative inline-flex h-3 w-3 rounded-full bg-blue-600" />
+                            </span>
+                          ) : (
+                            <span aria-hidden>{index + 1}</span>
+                          )}
                         </div>
+
+                        {!isLast && (
+                          <div
+                            className={`w-0.5 ${
+                              isCompleted ? "bg-blue-600" : "bg-gray-200"
+                            }`}
+                            style={{ height: 28 }}
+                            aria-hidden
+                          />
+                        )}
+                      </div>
+
+                      <div className={`${!isLast ? "pb-7" : ""} pt-2`}>
                         <p
                           className={`font-medium ${
                             isCurrent
                               ? "text-blue-600"
-                              : isActive
-                                ? "text-gray-900"
-                                : "text-gray-400"
+                              : isFuture
+                                ? "text-gray-400"
+                                : "text-gray-900"
                           }`}
                         >
                           {step.label}
                         </p>
                       </div>
-                    );
-                  })}
-                </div>
+                    </div>
+                  );
+                })}
               </div>
             </section>
 
